@@ -130,33 +130,55 @@
                     document.getElementById('password').disabled = true;
                 })
 
-                socket.on('new-ride-notification', (data) => {
-                    console.log('new ride noti', data);
-                   
+                socket.on('new-ride-notification', (data) => {                 
                     currentRideNotifications.set(data.rideId, data);
-                    const container = document.getElementById('rideNotifications');
-                    if (currentRideNotifications.size === 0) {
-                        container.innerHTML = '<p>No active ride notifications</p>';
-                        return;
-                    }
-
-                    container.innerHTML = '';
-                    currentRideNotifications.forEach((notification, rideId) => {
-                        const rideRequest = document.createElement('div');
-                        rideRequest.className = 'ride-notification';
-                        rideRequest.id = `ride-${rideId}`;
-                        rideRequest.innerHTML = `
-                            <p>Booking ID: ${rideId}</p>
-                            <p>Source: ${notification.rideInfo.source.latitude}, ${notification.rideInfo.source.longitude}</p>
-                            <p>Destination: ${notification.rideInfo.destination.latitude}, ${notification.rideInfo.destination.longitude}</p>
-                            <p>Fare: ${notification.rideInfo.estimatedFare || notification.rideInfo.fare || 'N/A'}</p>
-                            <button onclick="confirmRide('${rideId}')">Confirm Booking</button>
-                        `;
-                        container.appendChild(rideRequest);
-                    });
-
+                    updateRideNotificationsDisplay();
                 })
             
+                socket.on('connect', () => {
+                    updateConnectionStatus(true);
+                });
+
+                socket.on('disconnect', () => {
+                    updateConnectionStatus(false);
+                });
+                
+                socket.on('remove-ride-notification', (data) => {
+                    removeRideNotification(data.rideId);
+                });
+
+                
+            }
+
+            function removeRideNotification(rideId) {
+                currentRideNotifications.delete(rideId);
+                updateRideNotificationsDisplay();
+            }
+
+            function updateRideNotificationsDisplay() {
+                const container = document.getElementById('rideNotifications');
+                
+                if (currentRideNotifications.size === 0) {
+                    container.innerHTML = '<p>No active ride notifications</p>';
+                    return;
+                }           
+                container.innerHTML = '';                   
+                currentRideNotifications.forEach((notification, rideId) => {
+                    const rideRequest = document.createElement('div');
+                    rideRequest.className = 'ride-notification';
+                    rideRequest.id = `ride-${rideId}`;
+                    rideRequest.innerHTML = `
+                        <p>Booking ID: ${rideId}</p>
+                        <p>Source: ${notification.rideInfo.source.latitude}, ${notification.rideInfo.source.longitude}</p>
+                        <p>Destination: ${notification.rideInfo.destination.latitude}, ${notification.rideInfo.destination.longitude}</p>
+                        <p>Fare: ${notification.rideInfo.estimatedFare || notification.rideInfo.fare || 'N/A'}</p>
+                        <button onclick="confirmRide('${rideId}')">Confirm Booking</button>
+                    `;
+                    container.appendChild(rideRequest);
+                    
+                });
+
+    
                 socket.on('connect', () => {
                     updateConnectionStatus(true);
                 });
@@ -212,6 +234,37 @@
                 }
             }
 
+            async function confirmRide(bookingId) {
+                
+                try {
+                    const response = await fetch('http://localhost:4000/api/driver/confirm', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ bookingId })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    console.log(data);
+
+                    if (!currentDriverId) {
+                        alert('Please login first');
+                        return;
+                    }
+                    
+                    alert(`Booking ${bookingId} has been confirmed by you.`);
+                    removeRideNotification(bookingId);
+                }catch(error) {
+                    console.error('Error confirming booking:', error);
+                    alert('Failed to confirm booking');
+                }
+            }
         </script>
     </div>
 </body>

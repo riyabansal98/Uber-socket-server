@@ -1,9 +1,9 @@
 const express = require('express');
-const {notifyDrivers} = require('../controllers/NotificationController');
+const {notifyDrivers, removeRideNotification} = require('../controllers/NotificationController');
 
 const router = express.Router();
 
 router.post('/notify-drivers', notifyDrivers);
-// router.post('/remove-ride-notiification', removeRideNotification);
+router.post('/remove-ride-notification', removeRideNotification);
 
 module.exports = router;
